@@ -16,6 +16,8 @@ concurrency:
 jobs:
   check:
     strategy:
+      # Let both systems finish: a failure on one says nothing about the other.
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
