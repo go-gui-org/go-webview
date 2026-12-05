@@ -1,0 +1,126 @@
+# go-webview design
+
+Issue go-gui#1179. Status: **window mode implemented; view mode planned**.
+
+go-webview shows web content in go-gui apps. It has two modes with one
+shared API:
+
+| Mode | How | Platforms | State |
+| --- | --- | --- | --- |
+| `window` | a separate native web window, run by a helper process | Windows, macOS, Linux X11 and Wayland | this repo |
+| `view` | a native web view inside the go-gui window | macOS, Windows | planned: go-gui `docs/specs/go-webview.md` (#1366) |
+
+The shared part is the root package: the `Bridge` and the errors, plus the
+page script in `internal/script`. Both modes take an `http.Handler` for
+`app://` and a `*webview.Bridge`, so an app moves between them without
+rewriting handlers. The root package never imports glaze, so `view` builds
+stay free of it.
+
+Agreed on #1179 (2026-12-04/05). Spike: helper-process glaze window,
+checked by hand on Windows, macOS, Debian X11 and GNOME Wayland on
+2026-12-03.
+
+## Decisions
+
+### D1: how the helper starts
+
+The `window` package's `init` checks an environment variable. In the helper
+copy of the binary it runs the web window and exits.
+
+- Needs no app code, and cannot be forgotten or misplaced.
+- The app's `init` functions and `main` never run in the helper. Its
+  single-instance lock (go-gui `instance.Acquire`, called from `main`)
+  cannot see the helper start as a second launch.
+- Works only because the helper needs nothing from the app (D2).
+
+Fallback if an exiting `init` proves too surprising: an explicit
+`webview.RunHelperIfChild()` as the first line of `main`.
+
+### D2: where page content comes from
+
+The app's `http.Handler` answers each `app://` request in the app's process.
+The helper forwards the request over its pipe. No port is opened and no
+socket exists: browsers cannot load from a Unix socket, and a loopback
+server would open a port.
+
+Limit: glaze's scheme handler passes only the URL and answers success or not
+found with a Content-Type. Method, headers, body and status codes need a
+glaze extension (upstream first, fork under go-gui-org as fallback).
+
+### D3: calls between page and Go
+
+Go: `Bridge.Handle(name, func(args json.RawMessage) (any, error))`, and
+`Emit(name, payload)` and `Eval(js, cb)` on the mode. JS: `await
+gogui.call(name, args)` and `gogui.on(name, fn)`. A Go error or an unknown
+name rejects the promise with the error text.
+
+### D4: which thread runs app callbacks
+
+Handlers, Eval callbacks and OnClose run on go-gui's main thread through
+`QueueCommand` plus `InvalidateLayout`, like an `OnClick`. They change
+window state directly, and the window redraws after them. For slow work,
+`Bridge.HandleAsync` passes a `reply` function that is safe from any
+goroutine.
+
+### D5: lifetime
+
+`window.Open(w, cfg)` ties the web window to `w`: it closes when `w.Ctx()`
+ends, and when the app's process ends (pipe EOF in the helper, plus
+`Pdeathsig` on Linux).
+
+### D6: untrusted content
+
+The bridge exists only on `app://` pages. A window opened on another URL has
+no bridge at all (glaze `NoBridge`). On macOS and Linux the helper also
+drops posts once the page has left `app://`; Windows does not report URL
+changes, which is a known gap.
+
+## Rejected approaches
+
+- **In-process glaze.** Works on Windows and X11 only. On macOS glaze
+  replaces go-gui's application delegate and has no Edit menu; on GNOME
+  Wayland go-gui's libdecor GTK3 plugin and glaze's GTK4 clash in one
+  process. It would save about 0.4 s of helper start.
+- **Goroutine per call** (as `net/http`). Never blocks frames, but every
+  state change would need `QueueCommand` plus `InvalidateLayout`; forgetting
+  it gives a silent data race or a window that does not redraw. Calls would
+  also lose their order.
+- **Loopback HTTP server** for `app://` content: opens a port.
+- **Unix socket** between app and helper: it has a path any process of the
+  same user can connect to; the anonymous pipes have none.
+- **Helper serves an `fs.FS` itself:** dynamic content would run without the
+  app's state, and the helper would need app code (breaks D1).
+- **A separate helper binary:** breaks `go run`, two binaries to ship and
+  sign.
+- **An app-wide window manager** instead of D5: web windows would outlive
+  the go-gui window that opened them unless the app tracked them.
+- **Bridge on every page:** any page the window shows could call the app.
+- **Overlaying the helper's window on a go-gui panel:** Wayland lets an app
+  neither place its windows nor learn where they are. In-window web content
+  is the `view` mode's job.
+
+## Known gaps
+
+1. glaze scheme extension (D2): method, headers, body; status and headers;
+   answering later so the helper's UI thread does not wait.
+2. Windows does not report URL changes (D6).
+3. Links that open a new window (`target=_blank`) are dropped by glaze; they
+   should open in the system browser.
+4. macOS accessory mode: the Dock icon may flash before the policy applies.
+5. Notarized macOS apps are untested. Ad-hoc signing, with and without the
+   hardened runtime, works (below).
+
+## Checked by hand
+
+2026-12-05, `examples/hello` packaged with go-gui `cmd/buildapp`:
+
+- macOS: the `.app`, ad-hoc signed, both plain and with the hardened
+  runtime (empty entitlements). Started from Finder: page, calls both ways,
+  copy and paste, closing.
+- Debian 13 GNOME: the `buildapp` tarball installed with `install.sh` and
+  started from the app menu. The menu entry needed an absolute `Exec=` path
+  to appear (a `buildapp` issue: its entry relies on `~/.local/bin` being on
+  the session's PATH).
+- Windows: built with `-H windowsgui` (no console) and started through the
+  shell with no stdout or stderr. Page, calls, `Eval`, closing, and the
+  orphan case (app killed, helper gone within a second).

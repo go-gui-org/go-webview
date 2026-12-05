@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+
+    # No cgo anywhere: go-gui and glaze reach the system through purego.
+    # Windows runners have no C compiler, so a dependency that starts
+    # wanting one fails here instead of on a user's machine.
+    env:
+      CGO_ENABLED: "0"
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      # The tests drive both sides of the helper protocol with fakes, so no
+      # web engine is installed: WebView2, WebKit and WebKitGTK are only
+      # needed to show a window.
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go test ./...
+
+      # macOS, Android and web are vetted from Linux: a macOS runner costs
+      # ten times a Linux one, and nothing in the tests needs AppKit.
+      - name: Cross-vet
+        if: runner.os == 'Linux'
+        run: make vet-cross
+
+      - name: golangci-lint (pinned in tools/lint)
+        if: runner.os == 'Linux'
+        run: make lint

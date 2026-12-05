@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Hello from go-webview</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <h1>Hello from go-webview</h1>
+    <p>Origin: <code id="origin"></code></p>
+
+    <form id="note">
+      <input id="text" placeholder="Note for go-gui" autofocus />
+      <button>Send to go-gui</button>
+    </form>
+    <p>Answer: <span id="answer">-</span></p>
+    <p>From go-gui: <span id="message">-</span></p>
+
+    <script>
+      document.getElementById("origin").textContent = location.origin;
+
+      document.getElementById("note").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const text = document.getElementById("text").value;
+        try {
+          document.getElementById("answer").textContent = await gogui.call("note", text);
+        } catch (err) {
+          document.getElementById("answer").textContent = "error: " + err.message;
+        }
+      });
+
+      gogui.on("message", (text) => {
+        document.getElementById("message").textContent = text || "(empty)";
+      });
+    </script>
+  </body>
+</html>
