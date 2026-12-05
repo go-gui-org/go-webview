@@ -1,6 +1,8 @@
 package window
 
 import (
+	"crypto/rand"
+	"crypto/subtle"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -38,6 +40,7 @@ type child struct {
 	eng       engine
 	exit      func(code int) // os.Exit; a test replaces it
 	exitAfter time.Duration  // how long Terminate may take before exit
+	key       string         // the bearer token every message from the page carries
 
 	mu      sync.Mutex
 	url     string // the page on screen, as far as the engine tells
@@ -54,6 +57,7 @@ func newChild(out *wire.Writer, cfg wire.Config) *child {
 		cfg:       cfg,
 		exit:      os.Exit,
 		exitAfter: 5 * time.Second,
+		key:       rand.Text(),
 		url:       cfg.URL,
 		pending:   make(map[string]chan wire.Msg),
 	}
@@ -102,7 +106,10 @@ func (c *child) urlChanged(url string) {
 	c.mu.Unlock()
 }
 
-// fromPage handles one message the page script posted.
+// fromPage handles one message the page script posted. Messages without
+// the window's token are dropped: they come from a page or an iframe that
+// is not the app's, which can reach the native function but never got the
+// page script. The URL check adds to that where the engine reports URLs.
 func (c *child) fromPage(raw string) {
 	c.mu.Lock()
 	onApp := c.cfg.Bridge && strings.HasPrefix(c.url, "app:")
@@ -112,6 +119,9 @@ func (c *child) fromPage(raw string) {
 	}
 	var pm script.PageMsg
 	if err := json.Unmarshal([]byte(raw), &pm); err != nil {
+		return
+	}
+	if subtle.ConstantTimeCompare([]byte(pm.Key), []byte(c.key)) != 1 {
 		return
 	}
 	switch pm.Op {
@@ -177,9 +187,12 @@ func (c *child) handle(m wire.Msg) {
 	case wire.OpEmit:
 		c.runWhenReady(script.Emit(m.Name, m.Data))
 	case wire.OpEval:
-		if m.ID == "" {
-			c.runWhenReady(m.JS)
-		} else {
+		switch {
+		case m.ID == "" && !c.cfg.Bridge:
+			c.runWhenReady(m.JS) // a window opened on a non-app:// page
+		case m.ID == "":
+			c.runWhenReady(script.Guard(m.JS))
+		default:
 			c.runWhenReady(script.Eval(m.ID, m.JS))
 		}
 	case wire.OpNavigate:
