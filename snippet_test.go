@@ -14,6 +14,7 @@ var snippets = []struct {
 	guides         []string
 }{
 	{"examples/hello/main.go", "open", []string{"README.md"}},
+	{"examples/showcase/main.go", "beside", []string{"README.md"}},
 }
 
 func TestDocSnippets(t *testing.T) {

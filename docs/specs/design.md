@@ -109,6 +109,27 @@ no bridge at all (glaze `NoBridge`). On macOS and Linux the helper also
 drops posts once the page has left `app://`; Windows does not report URL
 changes, which is a known gap.
 
+### D7: where the window opens
+
+`Cfg.Position` (a `gui.Opt[image.Point]`) puts the content area's top-left
+corner at a point in the desktop units `gui.Window.Position` reports:
+physical pixels on Windows, y-down points on macOS. Same units, so an app
+places the web window from its own window's position without converting.
+The helper moves the window before it first shows (Windows: glaze creates
+it hidden and shows it in `SetSize`; macOS: after `SetSize`, which centres
+it, still before the run loop draws). A placed window that would run past
+the right or bottom edge of its screen's work area is made smaller to fit,
+so its frame buttons stay reachable. Linux ignores the field: GTK 4 has no
+call to move a window, and Wayland lets no app place one.
+
+The Windows helper sets per-monitor DPI awareness (V2) before glaze makes
+its window, as go-gui does. Without it Windows scaled the whole web window
+as a bitmap (blurry above 100 %), and the helper's coordinates were not the
+physical pixels go-gui reports. `Width` and `Height` stay logical pixels:
+the helper multiplies them by the window's DPI over 96.
+
+Agreed 2026-12-05 (design A of three).
+
 ## Rejected approaches
 
 - **In-process glaze.** Works on Windows and X11 only. On macOS glaze
@@ -129,6 +150,16 @@ changes, which is a known gap.
 - **An app-wide window manager** instead of D5: web windows would outlive
   the go-gui window that opened them unless the app tracked them.
 - **Bridge on every page:** any page the window shows could call the app.
+- **Window methods for placement** (`SetPosition`, `SetSize` and a position
+  query on `*window.Window`, as on `gui.Window`): more protocol and API than
+  opening beside the app needs. Can be added later without breaking
+  `Cfg.Position`.
+- **Placement relative to the go-gui window** (`Beside: gui.Right`): the
+  helper would have to know the go-gui window's frame and DPI, which go-gui
+  does not export; it would guess frame sizes.
+- **Moving the go-gui window out of the way** instead of placing the web
+  window: surprising for the user, and the web window could still land on
+  top of it.
 - **Overlaying the helper's window on a go-gui panel:** Wayland lets an app
   neither place its windows nor learn where they are. In-window web content
   is the `view` mode's job.
@@ -145,6 +176,11 @@ changes, which is a known gap.
 4. macOS accessory mode: the Dock icon may flash before the policy applies.
 5. Notarized macOS apps are untested. Ad-hoc signing, with and without the
    hardened runtime, works (below).
+6. Linux cannot place the window (D7).
+7. go-gui exports no display scale. An app that places the web window beside
+   its own on Windows needs the scale to turn its logical width into desktop
+   pixels; `examples/showcase` reads the system DPI, which is the primary
+   monitor's and can be wrong when monitors have different scales.
 
 ## Checked by hand
 
@@ -160,3 +196,12 @@ changes, which is a known gap.
 - Windows: built with `-H windowsgui` (no console) and started through the
   shell with no stdout or stderr. Page, calls, `Eval`, closing, and the
   orphan case (app killed, helper gone within a second).
+
+2026-12-05, `examples/showcase` on Windows 11 at 125 %, driven by a script
+through `Eval` and the panel's functions: placement beside the panel, a
+window too large for the screen shrunk to fit, sharp text, both pages
+switched from the panel and by the page's links with the page reported back,
+dark mode carried across pages, toasts, the contact form (empty field
+refused), the portfolio list, filter and details dialog.
+The same build by hand on macOS (window placed beside the panel) and Debian
+13 (the system places it): everything above works.

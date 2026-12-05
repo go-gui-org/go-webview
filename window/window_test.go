@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"image"
 	"io"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -140,6 +142,8 @@ func TestOpenSendsInit(t *testing.T) {
 			wire.Config{URL: "app://local/docs/", Title: "Docs", Width: 300, Height: 200, Bridge: true, Debug: true}},
 		{"remote page", Cfg{URL: "https://example.com/", MacAccessory: true},
 			wire.Config{URL: "https://example.com/", Width: 800, Height: 600, Accessory: true}},
+		{"placed", Cfg{Position: gui.Some(image.Pt(-40, 120))},
+			wire.Config{URL: DefaultURL, Width: 800, Height: 600, Bridge: true, Position: &wire.Point{X: -40, Y: 120}}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -148,7 +152,7 @@ func TestOpenSendsInit(t *testing.T) {
 				t.Fatal(err)
 			}
 			m := f.next()
-			if m.Op != wire.OpInit || m.Config == nil || *m.Config != c.want {
+			if m.Op != wire.OpInit || m.Config == nil || !reflect.DeepEqual(*m.Config, c.want) {
 				t.Fatalf("got %+v %+v, want init %+v", m, m.Config, c.want)
 			}
 		})

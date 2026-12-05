@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>go-webview</title>
+    <script>
+      // Start in the colour mode of the last page, before anything paints.
+      try {
+        document.documentElement.dataset.bsTheme = sessionStorage.getItem("theme") || "light";
+      } catch {}
+    </script>
+    <link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="vendor/bootstrap-icons/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body data-page="landing">
+    <nav class="navbar navbar-expand-md bg-body-tertiary border-bottom sticky-top">
+      <div class="container">
+        <a class="navbar-brand fw-semibold" href="./"><i class="bi bi-window-stack text-primary me-2"></i>go-webview</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Toggle navigation">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="nav">
+          <ul class="navbar-nav ms-auto">
+            <li class="nav-item"><a class="nav-link active" aria-current="page" href="./">Home</a></li>
+            <li class="nav-item"><a class="nav-link" href="portfolio.html">Portfolio</a></li>
+            <li class="nav-item"><a class="nav-link" href="#faq">FAQ</a></li>
+            <li class="nav-item"><a class="nav-link" href="#contact-section">Contact</a></li>
+          </ul>
+        </div>
+      </div>
+    </nav>
+
+    <header class="hero py-5">
+      <div class="container py-5">
+        <div class="row align-items-center g-5">
+          <div class="col-lg-7">
+            <span class="badge text-bg-primary rounded-pill mb-3">Window mode</span>
+            <h1 class="display-3 fw-bold">Hello, I am <span class="text-nowrap">go-webview.</span></h1>
+            <p class="lead text-body-secondary my-4">
+              Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer posuere erat a ante venenatis dapibus, posuere velit aliquet. Donec ullamcorper nulla non metus auctor fringilla.
+            </p>
+            <div class="d-flex flex-wrap gap-3">
+              <a class="btn btn-primary btn-lg" href="portfolio.html"><i class="bi bi-grid-3x3-gap me-2"></i>See the portfolio</a>
+              <a class="btn btn-outline-secondary btn-lg" href="#contact-section"><i class="bi bi-send me-2"></i>Write to go-gui</a>
+            </div>
+          </div>
+          <div class="col-lg-5">
+            <div class="card shadow-sm">
+              <div class="card-body">
+                <h2 class="h6 text-uppercase text-body-secondary mb-3">How this page got here</h2>
+                <ol class="list-group list-group-numbered list-group-flush">
+                  <li class="list-group-item">The app's <code>http.Handler</code> served it over <code>app://</code>.</li>
+                  <li class="list-group-item">No port was opened, no socket exists.</li>
+                  <li class="list-group-item">Bootstrap and its icon font came from the same handler.</li>
+                  <li class="list-group-item">The page told Go its name through <code>gogui.call</code>.</li>
+                </ol>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section class="py-5 border-top">
+      <div class="container">
+        <div class="row text-center g-4">
+          <div class="col-6 col-md-3"><div class="display-6 fw-bold stat">0</div><div class="text-body-secondary">ports opened</div></div>
+          <div class="col-6 col-md-3"><div class="display-6 fw-bold stat">1</div><div class="text-body-secondary">binary</div></div>
+          <div class="col-6 col-md-3"><div class="display-6 fw-bold stat">3</div><div class="text-body-secondary">desktop systems</div></div>
+          <div class="col-6 col-md-3"><div class="display-6 fw-bold stat">2</div><div class="text-body-secondary">ways to talk</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="py-5 bg-body-tertiary border-top">
+      <div class="container">
+        <h2 class="fw-bold mb-4">What it does</h2>
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+          <div class="col">
+            <div class="card h-100 border-0 shadow-sm"><div class="card-body">
+              <div class="feature-icon d-inline-flex align-items-center justify-content-center text-bg-primary rounded-3 mb-3"><i class="bi bi-shield-lock"></i></div>
+              <h3 class="h5">No ports</h3>
+              <p class="text-body-secondary mb-0">Lorem ipsum dolor sit amet, consectetur adipiscing elit. Cras mattis consectetur purus sit amet fermentum.</p>
+            </div></div>
+          </div>
+          <div class="col">
+            <div class="card h-100 border-0 shadow-sm"><div class="card-body">
+              <div class="feature-icon d-inline-flex align-items-center justify-content-center text-bg-success rounded-3 mb-3"><i class="bi bi-box-seam"></i></div>
+              <h3 class="h5">One binary</h3>
+              <p class="text-body-secondary mb-0">Aenean lacinia bibendum nulla sed consectetur. Vestibulum id ligula porta felis euismod semper.</p>
+            </div></div>
+          </div>
+          <div class="col">
+            <div class="card h-100 border-0 shadow-sm"><div class="card-body">
+              <div class="feature-icon d-inline-flex align-items-center justify-content-center text-bg-info rounded-3 mb-3"><i class="bi bi-arrow-left-right"></i></div>
+              <h3 class="h5">A bridge both ways</h3>
+              <p class="text-body-secondary mb-0">Pages call Go with <code>gogui.call</code>; Go answers, emits events, or runs a script with <code>Eval</code>.</p>
+            </div></div>
+          </div>
+          <div class="col">
+            <div class="card h-100 border-0 shadow-sm"><div class="card-body">
+              <div class="feature-icon d-inline-flex align-items-center justify-content-center text-bg-warning rounded-3 mb-3"><i class="bi bi-pc-display"></i></div>
+              <h3 class="h5">Three systems</h3>
+              <p class="text-body-secondary mb-0">Windows, macOS and Linux. Nullam quis risus eget urna mollis ornare vel eu leo.</p>
+            </div></div>
+          </div>
+          <div class="col">
+            <div class="card h-100 border-0 shadow-sm"><div class="card-body">
+              <div class="feature-icon d-inline-flex align-items-center justify-content-center text-bg-danger rounded-3 mb-3"><i class="bi bi-braces"></i></div>
+              <h3 class="h5">Your handler</h3>
+              <p class="text-body-secondary mb-0">Any <code>http.Handler</code> answers. Donec sed odio dui. Maecenas faucibus mollis interdum.</p>
+            </div></div>
+          </div>
+          <div class="col">
+            <div class="card h-100 border-0 shadow-sm"><div class="card-body">
+              <div class="feature-icon d-inline-flex align-items-center justify-content-center text-bg-secondary rounded-3 mb-3"><i class="bi bi-bootstrap"></i></div>
+              <h3 class="h5">Bootstrap inside</h3>
+              <p class="text-body-secondary mb-0">Its CSS, its JavaScript and its icon font, all from <code>app://</code>. Etiam porta sem malesuada magna mollis euismod.</p>
+            </div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="py-5 border-top" id="faq">
+      <div class="container">
+        <h2 class="fw-bold mb-4">Questions</h2>
+        <div class="accordion" id="faq-list">
+          <div class="accordion-item">
+            <h3 class="accordion-header"><button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">Is this a browser?</button></h3>
+            <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#faq-list"><div class="accordion-body">
+              It is the system's own web engine: WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux. Sed posuere consectetur est at lobortis.
+            </div></div>
+          </div>
+          <div class="accordion-item">
+            <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">Why a separate window?</button></h3>
+            <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faq-list"><div class="accordion-body">
+              Each web window runs in a helper process, so the web engine and go-gui never share a thread. Cum sociis natoque penatibus et magnis dis parturient montes.
+            </div></div>
+          </div>
+          <div class="accordion-item">
+            <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">Can a page post a form?</button></h3>
+            <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#faq-list"><div class="accordion-body">
+              Requests over <code>app://</code> are GET only. The form below sends its fields through the bridge instead. Vivamus sagittis lacus vel augue laoreet rutrum.
+            </div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="py-5 bg-body-tertiary border-top" id="contact-section">
+      <div class="container" style="max-width: 720px">
+        <h2 class="fw-bold">Write to go-gui</h2>
+        <p class="text-body-secondary">The message appears in the go-gui window. Leave a field empty to see Go refuse it.</p>
+        <form id="contact" class="card card-body shadow-sm" novalidate>
+          <div class="mb-3">
+            <label for="name" class="form-label">Name</label>
+            <input type="text" class="form-control" id="name" name="Name" placeholder="Ada" />
+          </div>
+          <div class="mb-3">
+            <label for="message" class="form-label">Message</label>
+            <textarea class="form-control" id="message" name="Message" rows="3" placeholder="Lorem ipsum"></textarea>
+          </div>
+          <div><button type="submit" class="btn btn-primary"><i class="bi bi-send me-2"></i>Send to go-gui</button></div>
+        </form>
+      </div>
+    </section>
+
+    <footer class="py-4 border-top">
+      <div class="container d-flex flex-wrap justify-content-between text-body-secondary small">
+        <span>go-webview showcase. Texts are placeholders.</span>
+        <span>Bootstrap and Bootstrap Icons, MIT License.</span>
+      </div>
+    </footer>
+
+    <div id="toasts" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
+    <script src="vendor/bootstrap/bootstrap.bundle.min.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

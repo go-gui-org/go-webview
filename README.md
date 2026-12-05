@@ -82,6 +82,8 @@ gogui.on("message", (text) => console.log(text));
 ```
 
 Run it with `go run ./examples/hello`.
+[`examples/showcase`](examples/showcase/) is a larger one: a two-page
+Bootstrap site beside a go-gui control panel.
 
 ### Slow handlers
 
@@ -96,6 +98,35 @@ bridge.HandleAsync("search", func(args json.RawMessage, reply func(any, error)) 
 	}()
 })
 ```
+
+### Placing the window
+
+`Cfg.Position` opens the window with its content area's top-left corner at a
+point, in the desktop units `gui.Window.Position` reports. From
+[`examples/showcase`](examples/showcase/main.go), which puts the web window
+beside its go-gui window:
+
+```go
+// besideWindow returns the point right of the go-gui window, top edges
+// level, in the desktop units window.Cfg.Position takes. It is unset
+// where go-gui cannot say where its window is (Wayland); the OS then
+// places the web window.
+func besideWindow(w *gui.Window) gui.Opt[image.Point] {
+	x, y, ok := w.Position()
+	if !ok {
+		return gui.Opt[image.Point]{}
+	}
+	width, _ := w.WindowSize()
+	right := x + int(float64(width)*desktopScale()) + windowGap
+	return gui.Some(image.Point{X: right, Y: y})
+}
+```
+
+go-gui reports where its window is in desktop pixels but its size in logical
+pixels, so on Windows the example scales the width by the display's DPI
+(`desktopScale`). A placed window that would run past the right or bottom
+edge of its screen is made smaller to fit. Linux ignores `Position`: GTK 4
+cannot place a window, and on Wayland no app can.
 
 ## How it works
 

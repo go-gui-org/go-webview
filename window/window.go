@@ -32,6 +32,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"log"
 	"net/http"
@@ -74,9 +75,19 @@ type Cfg struct {
 	// Title is the window title.
 	Title string
 
-	// Width and Height are the window's starting size. Zero means 800 and
-	// 600.
+	// Width and Height are the starting size of the window's content
+	// area, in the logical pixels gui.Window.WindowSize uses. Zero means
+	// 800 and 600.
 	Width, Height int
+
+	// Position, when set, opens the window with its content area's
+	// top-left corner at this point, in the OS desktop units
+	// gui.Window.Position reports: physical pixels on Windows, points on
+	// macOS. A placed window that would run past the right or bottom edge
+	// of its screen is made smaller to fit. Unset, the OS places the
+	// window. Ignored on Linux, where GTK 4 cannot place a window (and
+	// Wayland lets no app do so).
+	Position gui.Opt[image.Point]
 
 	// OnClose runs on go-gui's main thread once the web window is gone, for
 	// whatever reason. err is nil after a normal close, and says why
@@ -144,6 +155,9 @@ func open(gw *gui.Window, ctx context.Context, cfg Cfg, start func() (*proc, err
 		Height:    cfg.Height,
 		Debug:     cfg.Debug,
 		Accessory: cfg.MacAccessory,
+	}
+	if p, ok := cfg.Position.Value(); ok {
+		wc.Position = &wire.Point{X: p.X, Y: p.Y}
 	}
 	if wc.URL == "" {
 		wc.URL = DefaultURL
