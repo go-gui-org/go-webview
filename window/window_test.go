@@ -170,16 +170,19 @@ func TestServeRequests(t *testing.T) {
 		status    int
 		body      string
 	}{
-		{"app://local/", "text/html; charset=utf-8", 200, "<!doctype html><p>hi</p>"},
-		{"app://local/app.js", "text/javascript; charset=utf-8", 200, "console.log(1)"},
-		{"app://local/missing.css", "text/plain; charset=utf-8", 404, "404 page not found\n"},
+		{"app://local/", "text/html", 200, "<!doctype html><p>hi</p>"},
+		// The type for .js comes from the system's table, which differs
+		// between machines (application/ or text/javascript).
+		{"app://local/app.js", "javascript", 200, "console.log(1)"},
+		{"app://local/missing.css", "text/plain", 404, "404 page not found\n"},
 		{"app://local/boom", "", 500, ""},
 	}
 	for i, c := range cases {
 		id := string(rune('a' + i))
 		f.send(wire.Msg{Op: wire.OpRequest, ID: id, URL: c.url})
 		m := f.next()
-		if m.Op != wire.OpResponse || m.ID != id || m.Status != c.status || m.MIME != c.mime || string(m.Body) != c.body {
+		mimeOK := strings.Contains(m.MIME, c.mime) && (c.mime == "") == (m.MIME == "")
+		if m.Op != wire.OpResponse || m.ID != id || m.Status != c.status || !mimeOK || string(m.Body) != c.body {
 			t.Errorf("%s: got %s %s %d %q %q", c.url, m.Op, m.ID, m.Status, m.MIME, m.Body)
 		}
 	}
