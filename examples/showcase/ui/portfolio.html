@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Portfolio · go-webview</title>
+    <script>
+      // Start in the colour mode of the last page, before anything paints.
+      try {
+        document.documentElement.dataset.bsTheme = sessionStorage.getItem("theme") || "light";
+      } catch {}
+    </script>
+    <link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="vendor/bootstrap-icons/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body data-page="portfolio">
+    <nav class="navbar navbar-expand-md bg-body-tertiary border-bottom sticky-top">
+      <div class="container">
+        <a class="navbar-brand fw-semibold" href="./"><i class="bi bi-window-stack text-primary me-2"></i>go-webview</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Toggle navigation">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="nav">
+          <ul class="navbar-nav ms-auto">
+            <li class="nav-item"><a class="nav-link" href="./">Home</a></li>
+            <li class="nav-item"><a class="nav-link active" aria-current="page" href="portfolio.html">Portfolio</a></li>
+          </ul>
+        </div>
+      </div>
+    </nav>
+
+    <header class="py-5 border-bottom">
+      <div class="container">
+        <h1 class="display-5 fw-bold">The go-gui-org portfolio</h1>
+        <p class="lead text-body-secondary col-lg-8">
+          Lorem ipsum dolor sit amet, consectetur adipiscing elit. The list below comes from Go through the bridge; the cover pictures are drawn by the app's handler on request.
+        </p>
+        <div class="btn-group mt-2" role="group" aria-label="Filter by category" id="filters">
+          <button type="button" class="btn btn-outline-primary active" data-filter="all">All</button>
+          <button type="button" class="btn btn-outline-primary" data-filter="core">Core</button>
+          <button type="button" class="btn btn-outline-primary" data-filter="companion">Companions</button>
+          <button type="button" class="btn btn-outline-primary" data-filter="widgets">Widgets</button>
+          <button type="button" class="btn btn-outline-primary" data-filter="apps">Apps</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="py-5 bg-body-tertiary">
+      <div class="container">
+        <div id="grid" class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
+          <div class="col-12 text-center text-body-secondary py-5" id="loading">
+            <div class="spinner-border mb-3" role="status"></div>
+            <div>Asking Go for the list…</div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <div class="modal fade" id="details" tabindex="-1" aria-labelledby="details-title" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+          <img class="card-img-top" alt="" />
+          <div class="modal-header">
+            <h2 class="modal-title h4" id="details-title"></h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <p class="text-body-secondary small mb-2"><i class="bi bi-github me-1"></i><span class="repo-path"></span></p>
+            <p class="details-text mb-0"></p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="py-4 border-top">
+      <div class="container d-flex flex-wrap justify-content-between text-body-secondary small">
+        <span>go-webview showcase. Texts are placeholders.</span>
+        <span>Bootstrap and Bootstrap Icons, MIT License.</span>
+      </div>
+    </footer>
+
+    <div id="toasts" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
+    <script src="vendor/bootstrap/bootstrap.bundle.min.js"></script>
+    <script src="app.js"></script>
+    <script src="portfolio.js"></script>
+  </body>
+</html>

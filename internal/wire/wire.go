@@ -58,6 +58,15 @@ type Config struct {
 	Bridge    bool   `json:"bridge,omitempty"`
 	Debug     bool   `json:"debug,omitempty"`
 	Accessory bool   `json:"accessory,omitempty"`
+	// Position is where the content area's top-left corner opens, in OS
+	// desktop units; nil lets the OS place the window.
+	Position *Point `json:"position,omitempty"`
+}
+
+// Point is a position in OS desktop units.
+type Point struct {
+	X int `json:"x"`
+	Y int `json:"y"`
 }
 
 // Writer sends messages. It is safe for concurrent use.

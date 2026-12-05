@@ -1,0 +1,43 @@
+/* The showcase's own styles, on top of Bootstrap. */
+
+.hero {
+  background:
+    radial-gradient(circle at 15% 20%, rgba(var(--bs-primary-rgb), 0.25), transparent 45%),
+    radial-gradient(circle at 85% 30%, rgba(var(--bs-info-rgb), 0.2), transparent 40%),
+    var(--bs-body-bg);
+}
+
+.hero .display-3 {
+  letter-spacing: -0.02em;
+}
+
+.feature-icon {
+  width: 3rem;
+  height: 3rem;
+  font-size: 1.5rem;
+}
+
+.repo-card {
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.repo-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--bs-box-shadow-lg);
+}
+
+.repo-card img {
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.stat {
+  font-variant-numeric: tabular-nums;
+}
+
+#details .card-img-top {
+  aspect-ratio: 3 / 1;
+  object-fit: cover;
+}

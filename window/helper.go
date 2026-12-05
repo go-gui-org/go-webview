@@ -64,6 +64,7 @@ func runHelper() int {
 // newWebView makes the glaze window: app:// answered by the app, the
 // bridge on app:// pages only, then the first page.
 func newWebView(c *child) (glaze.WebView, error) {
+	beforeWindow()
 	var wv glaze.WebView
 	opts := glaze.Options{
 		Debug:       c.cfg.Debug,
@@ -93,7 +94,7 @@ func newWebView(c *child) (glaze.WebView, error) {
 		return nil, errors.New("glaze made no web view")
 	}
 	wv.SetTitle(c.cfg.Title)
-	wv.SetSize(c.cfg.Width, c.cfg.Height, glaze.HintNone)
+	sizeAndPlace(wv, c.cfg)
 	if c.cfg.Bridge {
 		if err = wv.Bind(postName, c.fromPage); err != nil {
 			wv.Destroy()
