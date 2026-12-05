@@ -16,10 +16,10 @@ concurrency:
 jobs:
   check:
     strategy:
-      # Let both systems finish: a failure on one says nothing about the other.
+      # Let every system finish: a failure on one says nothing about the others.
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
 
@@ -47,8 +47,9 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
 
-      # macOS, Android and web are vetted from Linux: a macOS runner costs
-      # ten times a Linux one, and nothing in the tests needs AppKit.
+      # Android and web have no runner here, so they are vetted from Linux
+      # (with macOS, Linux and Windows again, as make vet-cross does
+      # locally).
       - name: Cross-vet
         if: runner.os == 'Linux'
         run: make vet-cross
