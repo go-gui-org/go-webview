@@ -28,9 +28,15 @@ The `window` package's `init` checks an environment variable. In the helper
 copy of the binary it runs the web window and exits.
 
 - Needs no app code, and cannot be forgotten or misplaced.
-- The app's `init` functions and `main` never run in the helper. Its
+- The `main` package's `init` functions and `main` never run in the
+  helper, because Go initializes package `main` last. The app's
   single-instance lock (go-gui `instance.Acquire`, called from `main`)
   cannot see the helper start as a second launch.
+- Other packages' `init` functions can run before this one: Go initializes
+  packages in import-path order, as their imports allow. An app that takes
+  the lock, or has other side effects, in such an `init` does so in the
+  helper too. go-webview cannot prevent this; the docs say to keep such
+  work in `main`.
 - Works only because the helper needs nothing from the app (D2).
 
 Fallback if an exiting `init` proves too surprising: an explicit

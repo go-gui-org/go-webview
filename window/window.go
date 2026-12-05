@@ -9,10 +9,13 @@
 // # The helper takes over in init
 //
 // Importing this package is all the wiring an app needs. In the helper copy
-// of the binary, this package's init runs the web window and exits; the
-// app's own init functions and main never run there. So the helper cannot
-// take a single-instance lock, open the app's database or show a second
-// go-gui window, and the app cannot forget to set it up.
+// of the binary, this package's init runs the web window and exits. The
+// main package's init functions and main never run there, because Go
+// initializes package main last. So what the app does in main, such as
+// taking a single-instance lock, opening its database or showing its go-gui
+// window, does not happen in the helper, and the app cannot forget to set
+// it up. Other packages' init functions can run before this one, in
+// import-path order as their imports allow: keep such work out of them.
 //
 // # Threads
 //
