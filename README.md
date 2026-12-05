@@ -132,10 +132,13 @@ cannot place a window, and on Wayland no app can.
 
 `window.Open` starts your own binary a second time as a helper. In that
 copy, the `window` package's `init` shows the web window and exits, so your
-`init` functions and `main` never run there: the helper cannot take a
-single-instance lock or open a second go-gui window. The helper owns its own
-main thread and event loop, so nothing clashes with go-gui's, on any
-platform.
+`main` package's `init` functions and `main` never run there: the helper
+cannot open a second go-gui window, and a single-instance lock taken in
+`main` never sees the helper start. Other packages' `init` functions can run
+before it, because Go initializes packages in import-path order as their
+imports allow. Keep side effects such as that lock out of them. The helper
+owns its own main thread and event loop, so nothing clashes with go-gui's,
+on any platform.
 
 The two processes talk over the helper's stdin and stdout: anonymous pipes
 that only they hold. `app://` requests, calls and events all go that way.

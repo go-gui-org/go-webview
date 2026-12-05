@@ -6,6 +6,16 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Which `init` functions the helper skips.** The docs said that none of
+  the app's `init` functions run in the helper. Only the `main` package's
+  `init` functions and `main` are certain not to: other packages' `init`
+  functions can run first, because Go initializes packages in import-path
+  order. The README, the `window` package doc and `design.md` now say so,
+  and say to keep work such as a single-instance lock in `main`. Behaviour
+  does not change.
+
 ## [v0.1.0] - 2026-12-06
 
 ### Added
