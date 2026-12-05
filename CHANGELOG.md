@@ -34,6 +34,27 @@ uses [Semantic Versioning](https://semver.org/).
   bridge. Bootstrap and Bootstrap Icons (MIT) are served from the binary
   over `app://`.
 
+### Fixed
+
+- **Go's scripts follow the page.** An `Emit` or `Eval` sent right after
+  `Navigate` now waits for the new page instead of reaching the page being
+  left; if that page never loads, it is dropped, not run on the old page.
+  Emits that arrive before a page's listeners are set wait for them. An
+  `Eval` whose page changes before it answers now ends with the new
+  `webview.ErrPageChanged` instead of waiting until the window closes, and
+  one sent while no `app://` page is shown gets `webview.ErrNoBridge` at
+  once, on Windows too.
+  Waiting scripts are capped: in the helper by bytes and number, in the
+  page by number.
+- **`Close` cannot hang.** It no longer waits for the helper to read its
+  pipe, and a helper that stopped reading is killed after three seconds.
+- **`app://` requests end.** A request's context now ends when the helper
+  stops waiting for it (30 seconds) and when the window ends, so a handler
+  that watches it cannot outlive the window.
+- **A `gogui.call` that cannot be sent rejects.** An argument that is not
+  JSON, a missing native bridge, or a native send that fails later used to
+  leave the promise pending for good.
+
 ### Security
 
 - **Only the app's own pages reach the bridge.** Before, a remote iframe in

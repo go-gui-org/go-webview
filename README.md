@@ -187,7 +187,10 @@ Design and rejected approaches: [docs/specs/design.md](docs/specs/design.md).
 - While the app answers an `app://` request, the web window does not paint.
   Keep handlers that serve pages fast.
 - An `Eval` with a callback, sent while the window shows a page that is not
-  an `app://` page, gets no answer until the window closes.
+  an `app://` page, does not run there; its callback gets
+  `webview.ErrNoBridge`. A callback waits as long as the script's promise:
+  one that never settles keeps it until the page changes or the window
+  closes.
 
 ## License
 

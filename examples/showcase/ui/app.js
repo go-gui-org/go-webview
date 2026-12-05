@@ -29,7 +29,11 @@
     el.querySelector("strong").textContent = title;
     el.querySelector(".toast-body").textContent = text;
     toastArea.append(el);
-    el.addEventListener("hidden.bs.toast", () => el.remove());
+    // Bootstrap keeps every instance in its own registry until dispose.
+    el.addEventListener("hidden.bs.toast", () => {
+      bootstrap.Toast.getInstance(el)?.dispose();
+      el.remove();
+    });
     bootstrap.Toast.getOrCreateInstance(el, { delay: 5000 }).show();
   };
 

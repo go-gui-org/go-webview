@@ -29,9 +29,15 @@ const (
 	OpOpened     = "opened"     // the window is up
 	OpRequest    = "request"    // an app:// request: ID, URL
 	OpCall       = "call"       // gogui.call: ID, Name, Data (args)
-	OpEvalResult = "evalResult" // ID, Data or Err
+	OpEvalResult = "evalResult" // ID, Data or Err or Code
 	OpError      = "error"      // Err: the helper could not start its window
 	OpClosed     = "closed"     // the window is gone; the helper exits next
+)
+
+// Codes for an OpEvalResult that has no result from the page.
+const (
+	CodePageChanged = "pageChanged" // the page changed before the result came
+	CodeNoBridge    = "noBridge"    // the page shown is not an app:// page
 )
 
 // Msg is one line. Fields unused by an op stay empty.
@@ -43,6 +49,7 @@ type Msg struct {
 	JS     string          `json:"js,omitempty"`
 	Data   json.RawMessage `json:"data,omitempty"`
 	Err    string          `json:"err,omitempty"`
+	Code   string          `json:"code,omitempty"` // why an eval has no result
 	Status int             `json:"status,omitempty"`
 	MIME   string          `json:"mime,omitempty"`
 	Body   []byte          `json:"body,omitempty"`

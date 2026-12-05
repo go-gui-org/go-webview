@@ -50,8 +50,9 @@ import (
 // the app's Handler.
 const DefaultURL = "app://local/"
 
-// killAfter is how long Close waits for the helper to exit on its own.
-const killAfter = 3 * time.Second
+// killAfter is how long Close waits for the helper to exit on its own. A
+// test shortens it.
+var killAfter = 3 * time.Second
 
 // Cfg configures a web window. The zero value opens [DefaultURL] at 800x600
 // with nothing to serve it.
@@ -114,9 +115,11 @@ type Window struct {
 	onClose   func(*gui.Window, error)
 	hasBridge bool
 
-	out  *wire.Writer
-	proc *proc
-	done chan struct{}
+	out         *wire.Writer
+	proc        *proc
+	done        chan struct{}
+	serving     context.Context // ends with the window; app:// requests run under it
+	stopServing context.CancelFunc
 
 	mu       sync.Mutex
 	closed   bool // no more sends: Close was called or the helper is gone
@@ -185,6 +188,7 @@ func open(gw *gui.Window, ctx context.Context, cfg Cfg, start func() (*proc, err
 		done:      make(chan struct{}),
 		evals:     make(map[string]func(json.RawMessage, error)),
 	}
+	ww.serving, ww.stopServing = context.WithCancel(context.Background())
 	if err := ww.out.Send(wire.Msg{Op: wire.OpInit, Config: &wc}); err != nil {
 		p.kill()
 		_ = p.wait()
@@ -212,17 +216,22 @@ func (ww *Window) Close() {
 	wasClosed := ww.closed
 	ww.closed = true
 	ww.mu.Unlock()
-	if !wasClosed {
-		_ = ww.out.Send(wire.Msg{Op: wire.OpClose})
-	}
-	// Closing stdin alone ends the helper too; the message makes it quick.
-	_ = ww.proc.stdin.Close()
+	// The kill timer starts first, and the writes run apart from the
+	// caller: a helper that stopped reading its pipe would block them, and
+	// Close often runs on go-gui's main thread.
 	go func() {
 		select {
 		case <-ww.done:
 		case <-time.After(killAfter):
 			ww.proc.kill()
 		}
+	}()
+	go func() {
+		if !wasClosed {
+			_ = ww.out.Send(wire.Msg{Op: wire.OpClose})
+		}
+		// Closing stdin alone ends the helper too; the message makes it quick.
+		_ = ww.proc.stdin.Close()
 	}()
 }
 
@@ -234,8 +243,8 @@ func (ww *Window) Raise() { ww.send(wire.Msg{Op: wire.OpRaise}) }
 func (ww *Window) Navigate(url string) { ww.send(wire.Msg{Op: wire.OpNavigate, URL: url}) }
 
 // Emit sends payload, encoded as JSON, to the page's gogui.on listeners for
-// name. Before the page has loaded, it waits for the page; a page that is
-// not an app:// page never receives it.
+// name. Before the page has loaded, and after Navigate, it waits for the
+// page; a page that is not an app:// page never receives it.
 func (ww *Window) Emit(name string, payload any) error {
 	if name == "" {
 		return errors.New("window: Emit with an empty name")
@@ -251,14 +260,17 @@ func (ww *Window) Emit(name string, payload any) error {
 }
 
 // Eval runs js in the page. If the result is a promise, it is awaited. cb,
-// if not nil, gets the result as JSON, or the error the script threw, and
-// [webview.ErrClosed] if the window closes first. cb runs on go-gui's main
-// thread.
+// if not nil, gets the result as JSON, or the error the script threw. It
+// gets [webview.ErrPageChanged] if the page changes before the result comes
+// back, and [webview.ErrClosed] if the window closes first. cb waits as
+// long as the script's promise: one that never settles keeps cb until the
+// page changes or the window closes. cb runs on go-gui's main thread.
 //
 // In a window opened on an app:// page, js runs only while an app:// page
 // is shown, so nothing the script holds reaches a remote page the window
-// has moved to. In a window opened on another URL, js runs on whatever page
-// is shown, and cb gets [webview.ErrNoBridge].
+// has moved to; cb gets [webview.ErrNoBridge] there. In a window opened on
+// another URL, js runs on whatever page is shown, and cb gets
+// [webview.ErrNoBridge].
 func (ww *Window) Eval(js string, cb func(result json.RawMessage, err error)) {
 	ww.mu.Lock()
 	if ww.closed {
@@ -335,7 +347,12 @@ func (ww *Window) handle(m wire.Msg) {
 			return
 		}
 		var err error
-		if m.Err != "" {
+		switch {
+		case m.Code == wire.CodePageChanged:
+			err = webview.ErrPageChanged
+		case m.Code == wire.CodeNoBridge:
+			err = webview.ErrNoBridge
+		case m.Err != "":
 			err = errors.New(m.Err)
 		}
 		ww.onMain(func(*gui.Window) { cb(m.Data, err) })
@@ -379,6 +396,7 @@ func (ww *Window) finish(waitErr error) {
 	evals := ww.evals
 	ww.evals = nil
 	ww.mu.Unlock()
+	ww.stopServing()
 	_ = ww.proc.stdin.Close()
 	close(ww.done)
 
