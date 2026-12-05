@@ -51,7 +51,7 @@ func TestSettle(t *testing.T) {
 
 func TestEvalQuotesScript(t *testing.T) {
 	lineSep := string(rune(0x2028))
-	got := Eval("e1", "document.title + '</script>'"+lineSep)
+	got := Eval("e1", "document.title + '</script>'"+lineSep, "d1")
 	if !strings.HasPrefix(got, onApp+`window.__gogui&&window.__gogui.eval("e1","document.title + '`) {
 		t.Fatalf("got %s", got)
 	}
@@ -78,7 +78,7 @@ func TestScriptsRunOnlyOnAppPages(t *testing.T) {
 	for _, js := range []string{
 		Settle("p-1", json.RawMessage("1"), ""),
 		Emit("tick", nil),
-		Eval("e1", "1"),
+		Eval("e1", "1", "d1"),
 		Guard("document.title = 'x'"),
 	} {
 		if !strings.HasPrefix(js, `location.protocol==="app:"&&`) {

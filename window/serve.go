@@ -2,6 +2,7 @@ package window
 
 import (
 	"bytes"
+	"context"
 	"log"
 	"net/http"
 
@@ -9,18 +10,22 @@ import (
 )
 
 // serve answers one app:// request from the helper with the app's Handler.
+// The request's context ends when the helper stops waiting for it, and when
+// the window ends, so a handler that watches it does not outlive either.
 func (ww *Window) serve(m wire.Msg) {
-	status, mime, body := serveHTTP(ww.handler, m.URL)
+	ctx, cancel := context.WithTimeout(ww.serving, requestTimeout)
+	defer cancel()
+	status, mime, body := serveHTTP(ctx, ww.handler, m.URL)
 	ww.send(wire.Msg{Op: wire.OpResponse, ID: m.ID, Status: status, MIME: mime, Body: body})
 }
 
 // serveHTTP runs h for a GET of url in memory: no server, no socket. A
 // panic in h answers 500, as net/http's server does.
-func serveHTTP(h http.Handler, url string) (status int, mime string, body []byte) {
+func serveHTTP(ctx context.Context, h http.Handler, url string) (status int, mime string, body []byte) {
 	if h == nil {
 		return http.StatusNotFound, "", nil
 	}
-	req, err := http.NewRequest(http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return http.StatusBadRequest, "", nil
 	}

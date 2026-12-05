@@ -49,7 +49,13 @@ var (
 	ErrClosed = errors.New("webview: closed")
 
 	// ErrNoBridge is passed to an Eval callback on a page without the
-	// bridge (any page not loaded from app://). The script still runs; only
-	// its result cannot come back.
+	// bridge (any page not loaded from app://). In a window opened on such
+	// a page the script still runs; only its result cannot come back. In a
+	// window opened on an app:// page it does not run there.
 	ErrNoBridge = errors.New("webview: page has no bridge")
+
+	// ErrPageChanged is passed to an Eval callback when the page changed
+	// before the script's result came back: the app navigated, or the user
+	// followed a link. The script may or may not have run.
+	ErrPageChanged = errors.New("webview: page changed")
 )

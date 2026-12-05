@@ -86,7 +86,46 @@ Ways around it for an app that needs them:
 Go: `Bridge.Handle(name, func(args json.RawMessage) (any, error))`, and
 `Emit(name, payload)` and `Eval(js, cb)` on the mode. JS: `await
 gogui.call(name, args)` and `gogui.on(name, fn)`. A Go error or an unknown
-name rejects the promise with the error text.
+name rejects the promise with the error text, and so does a call the page
+could not send (an argument that is not JSON).
+
+Go's scripts follow the page. Each page load reports ready with a random
+document id. `Emit` and `Eval` wait for a ready: before the first page, and
+after a `Navigate` (not a jump to a fragment) until the new page reports it.
+Held scripts never run on the page being left. A second `Navigate` drops
+what was held for the first one; held evals get `ErrPageChanged`. A wait
+that gets no ready within 30 seconds (as long as the app may take to serve
+the page), the first page's included, and, on macOS and Linux, a page the
+engine reports as not `app://` end the wait: held scripts are dropped and
+held evals get `ErrNoBridge`. Each ready carries the page's URL. While
+scripts wait for a `Navigate`'s page, a late ready from the page of an
+earlier `Navigate` that this one replaced releases nothing; any other ready
+ends the wait, so a page that redirects while it loads still gets the
+scripts. In the page, emits and evals that arrive before `DOMContentLoaded`
+wait there, so a page the user reached by a link does not miss them either.
+Both queues are capped: the helper's at 4 MiB and 1024 scripts (an eval
+counts 256 bytes more than its script), the page's at 1024. An eval that
+does not fit is answered with an error; an emit is dropped.
+
+An eval names the document it is meant for. Another document answers that
+the page changed instead of running it. A page that leaves says gone (at
+`pagehide`), and a new document's ready ends the evals the old one never
+answered: the callback gets `ErrPageChanged`. Gone is best effort: an
+engine may drop a message sent while the page unloads (WebView2 did once in
+about eight runs of the test program). Then the old page's evals end at the
+next ready, and an eval sent meanwhile on Windows waits for it too. After
+gone, and where the engine reports a URL that is not `app://` (macOS,
+Linux), no `app://` page is shown: an eval gets `ErrNoBridge` at once.
+That covers remote pages on Windows too, where glaze reports no URL
+changes. A page restored from the back/forward cache says ready again with
+its old id.
+
+An eval whose promise never settles keeps its callback until the page
+changes or the window closes. That is the script's own choice, like an
+`await` that never returns. Rejected for now: a fixed deadline for every
+eval (breaks scripts that wait for the user) and an opt-in
+`EvalContext(ctx, …)` (more API than needed before a real case; it can be
+added later without breaking anything).
 
 ### D4: which thread runs app callbacks
 
@@ -207,8 +246,10 @@ Agreed 2026-12-05 (design A of three).
    does not paint while the app answers an `app://` request. Answering later
    needs a glaze change. Method, headers and status codes are a choice for
    now, not a gap (D2).
-2. An `Eval` with a callback, sent while a page that is not `app://` is
-   shown, gets no answer until the window closes.
+2. On Windows, a `Navigate` to a page that is not `app://` holds the
+   scripts sent after it for up to 30 seconds before dropping them: glaze
+   reports no URL changes there, so the helper waits for a ready that never
+   comes.
 3. Links that open a new window (`target=_blank`) are dropped by glaze; they
    should open in the system browser.
 4. macOS accessory mode: the Dock icon may flash before the policy applies.
@@ -243,3 +284,11 @@ dark mode carried across pages, toasts, the contact form (empty field
 refused), the portfolio list, filter and details dialog.
 The same build by hand on macOS (window placed beside the panel) and Debian
 13 (the system places it): everything above works.
+
+2026-12-05, page tracking (D3) with a test program on Windows, macOS and
+Debian 13: an eval left pending on one page ended with `ErrPageChanged`
+when the next page reported ready, and one pending on a page that followed
+a link to a remote site ended as soon as it left (gone at `pagehide`); an
+`Emit` sent right after `Navigate` reached the new page; an eval sent while
+the remote page was shown got `ErrNoBridge` at once; a call with a circular
+argument was rejected. `examples/showcase` checked by hand on all three.

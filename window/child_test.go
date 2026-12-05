@@ -245,12 +245,12 @@ func TestChildHoldsScriptsUntilReady(t *testing.T) {
 	if n := len(r.eng.snapshot().evals); n != 0 {
 		t.Fatalf("%d scripts ran before the page was ready", n)
 	}
-	r.post(`{"op":"ready"}`)
+	r.post(`{"op":"ready","doc":"d1"}`)
 	r.send(t, wire.Msg{Op: wire.OpEmit, Name: "b", Data: json.RawMessage("2")})
 	got := r.waitEvals(t, 3)
 	want := []string{
 		script.Emit("a", json.RawMessage("1")),
-		script.Eval("e1", "x"),
+		script.Eval("e1", "x", "d1"),
 		script.Emit("b", json.RawMessage("2")),
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {

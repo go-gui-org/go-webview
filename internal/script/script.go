@@ -13,8 +13,10 @@ var bridgeJS string
 
 // Bridge returns the script that defines window.gogui. post is the global
 // function the mode provides for messages from the page: it takes one JSON
-// string, {op, id, name, data, err, key}, where op is "call", "evalResult"
-// or "ready". key is the window's bearer token, which every message
+// string, {op, id, name, data, err, key, doc, url, changed}, where op is
+// "call", "evalResult", "ready" or "gone". doc names the document that
+// sent ready or gone, url is its address on ready; changed marks an eval
+// meant for an earlier document. key is the window's bearer token, which every message
 // carries: the mode drops a message without it. Only app:// pages get the
 // script, so a remote page or a remote iframe can reach post but has no
 // token. Scripts on app:// pages can read it; they are trusted.
@@ -31,6 +33,14 @@ type PageMsg struct {
 	Data json.RawMessage `json:"data"`
 	Err  *string         `json:"err"`
 	Key  string          `json:"key"`
+	// Doc names the document, on "ready" and "gone". Each page load is a
+	// new one.
+	Doc string `json:"doc"`
+	// URL is the document's address, on "ready".
+	URL string `json:"url"`
+	// Changed marks an "evalResult" for an eval that reached a document
+	// other than the one it was meant for, which did not run it.
+	Changed bool `json:"changed"`
 }
 
 // onApp starts every script Go runs in a page, so it does nothing unless an
@@ -58,8 +68,11 @@ func Emit(name string, payload json.RawMessage) string {
 }
 
 // Eval returns the script that runs js and posts its result back under id.
-func Eval(id, js string) string {
-	return onApp + "window.__gogui&&window.__gogui.eval(" + jsString(id) + "," + jsString(js) + ")"
+// doc is the document it is meant for, as that document's "ready" named
+// it; any other document answers that the page changed instead of running
+// js.
+func Eval(id, js, doc string) string {
+	return onApp + "window.__gogui&&window.__gogui.eval(" + jsString(id) + "," + jsString(js) + "," + jsString(doc) + ")"
 }
 
 // Guard returns the script that runs js only on an app:// page, for an Eval
