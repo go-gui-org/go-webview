@@ -104,10 +104,39 @@ ends, and when the app's process ends (pipe EOF in the helper, plus
 
 ### D6: untrusted content
 
-The bridge exists only on `app://` pages. A window opened on another URL has
-no bridge at all (glaze `NoBridge`). On macOS and Linux the helper also
-drops posts once the page has left `app://`; Windows does not report URL
-changes, which is a known gap.
+Only the app's own pages talk to Go, both ways, on every platform.
+
+- Page to Go: the helper makes a random bearer token for each window
+  (`crypto/rand.Text`) and puts it into the page script. The script runs
+  only on `app://` pages: glaze injects it into the top frame only on macOS
+  and Linux, and on Windows, where it also runs in iframes, it stops before
+  the token on any page that is not `app://`. Every message carries the
+  token, and the helper drops messages without it. This matters because
+  the engines let any frame call the native message function and glaze
+  does not say which frame sent a message. Shown 2026-12-05 with a test
+  program: a remote iframe in an `app://` page reached Go handlers on macOS
+  and Debian, and a remote page the window had moved to did so on Windows.
+  Where the engine reports URLs (macOS, Linux), the helper also drops
+  messages while the page is not `app://`.
+- Go to page: every reply, event and `Eval` script starts with
+  `location.protocol==="app:"&&`. A page cannot fake `location`, so a remote
+  page that defines its own `window.__gogui` gets nothing. Before this, the
+  same test program caught a reply, an `Emit` and both kinds of `Eval` on
+  Windows. In a window opened on another URL, an `Eval` without a result
+  runs as given.
+- A window opened on another URL has no bridge at all (glaze `NoBridge`).
+
+Every script in an `app://` page is trusted, including scripts the page
+loads from other sites. Such a script can read the token (it can replace the
+native post function, for one), and the token works until the window
+closes. Hardening the page script against its own page would not change
+that. All `app://` pages are one trust zone, whatever their host, because
+one handler serves them all. Replies are tied to the calling page only by
+its call ids: a later `app://` page ignores a reply to a call it did not
+make, and the reply's data never reaches its code. Isolating `app://` pages
+from each other would need an allowed origin and replies bound to the
+calling document in the helper; not built, because all of them are the
+app's.
 
 ### D7: where the window opens
 
@@ -150,6 +179,14 @@ Agreed 2026-12-05 (design A of three).
 - **An app-wide window manager** instead of D5: web windows would outlive
   the go-gui window that opened them unless the app tracked them.
 - **Bridge on every page:** any page the window shows could call the app.
+- **The sender's identity from the engine** (frame and origin of each
+  message, from `WKScriptMessage.frameInfo` and WebView2's `Source`) instead
+  of the secret in D6: it needs a glaze change, and WebKitGTK's message
+  signal says nothing about the frame, so Linux would stay open. It can be
+  added on top of the secret later.
+- **Dropping messages by the page's URL alone:** glaze on Windows reports
+  no URL changes, and an iframe shares the URL of the `app://` page around
+  it.
 - **Window methods for placement** (`SetPosition`, `SetSize` and a position
   query on `*window.Window`, as on `gui.Window`): more protocol and API than
   opening beside the app needs. Can be added later without breaking
@@ -170,7 +207,8 @@ Agreed 2026-12-05 (design A of three).
    does not paint while the app answers an `app://` request. Answering later
    needs a glaze change. Method, headers and status codes are a choice for
    now, not a gap (D2).
-2. Windows does not report URL changes (D6).
+2. An `Eval` with a callback, sent while a page that is not `app://` is
+   shown, gets no answer until the window closes.
 3. Links that open a new window (`target=_blank`) are dropped by glaze; they
    should open in the system browser.
 4. macOS accessory mode: the Dock icon may flash before the policy applies.

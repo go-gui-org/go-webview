@@ -1,13 +1,17 @@
 // The page side of the go-webview bridge. A mode injects it into every page
 // before the page's own scripts; it defines window.gogui on app:// pages
 // only. %POST% is replaced with the name of the mode's native post
-// function, which takes one JSON string.
+// function, which takes one JSON string, and %KEY% with the window's
+// bearer token. Every message carries the token; the mode drops messages
+// without it. A remote page or iframe can call the native function too,
+// but never gets this far, so it cannot learn the token.
 (() => {
   if (location.protocol !== "app:" || window.gogui) return;
+  const key = "%KEY%";
   const post = (m) => {
     let text;
     try {
-      text = JSON.stringify(m);
+      text = JSON.stringify({ ...m, key });
     } catch (e) {
       // A result JSON cannot hold (a DOM node, a cycle) ends here; tell Go.
       if (m.op === "evalResult" && m.err === undefined) {

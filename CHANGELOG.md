@@ -33,3 +33,13 @@ uses [Semantic Versioning](https://semver.org/).
   toasts; the page loads its list and sends a contact form through the
   bridge. Bootstrap and Bootstrap Icons (MIT) are served from the binary
   over `app://`.
+
+### Security
+
+- **Only the app's own pages reach the bridge.** Before, a remote iframe in
+  an `app://` page (macOS, Linux) or a remote page the window had moved to
+  (Windows) could call the app's handlers, and a remote page could catch
+  Go's replies, events and `Eval` scripts. Now every message from the page
+  carries a bearer token that only `app://` pages get, and every script Go sends
+  runs only while an `app://` page is shown. In a window opened on an
+  `app://` page, an `Eval` without a result no longer runs on other pages.

@@ -143,6 +143,12 @@ func (r *childRig) waitEvals(t *testing.T, n int) []string {
 
 var appCfg = wire.Config{URL: "app://local/", Bridge: true}
 
+// post hands the child a message as the page script sends it: carrying the
+// window's token.
+func (r *childRig) post(msg string) {
+	r.c.fromPage(strings.Replace(msg, "{", `{"key":"`+r.c.key+`",`, 1))
+}
+
 func TestChildRequest(t *testing.T) {
 	r := newChildRig(t, appCfg)
 	type res struct {
@@ -190,7 +196,7 @@ func TestChildRequestFailsWhenAppGone(t *testing.T) {
 
 func TestChildForwardsCalls(t *testing.T) {
 	r := newChildRig(t, appCfg)
-	r.c.fromPage(`{"op":"call","id":"x-1","name":"greet","data":{"name":"Ada"}}`)
+	r.post(`{"op":"call","id":"x-1","name":"greet","data":{"name":"Ada"}}`)
 	m := r.next(t)
 	if m.Op != wire.OpCall || m.ID != "x-1" || m.Name != "greet" || string(m.Data) != `{"name":"Ada"}` {
 		t.Fatalf("got %+v", m)
@@ -203,11 +209,11 @@ func TestChildForwardsCalls(t *testing.T) {
 
 func TestChildEvalResult(t *testing.T) {
 	r := newChildRig(t, appCfg)
-	r.c.fromPage(`{"op":"evalResult","id":"e1","data":[1,2]}`)
+	r.post(`{"op":"evalResult","id":"e1","data":[1,2]}`)
 	if m := r.next(t); m.Op != wire.OpEvalResult || m.ID != "e1" || string(m.Data) != "[1,2]" || m.Err != "" {
 		t.Fatalf("got %+v", m)
 	}
-	r.c.fromPage(`{"op":"evalResult","id":"e2","err":""}`)
+	r.post(`{"op":"evalResult","id":"e2","err":""}`)
 	if m := r.next(t); m.Err != "error" || m.Data != nil {
 		t.Fatalf("an empty error text must still be an error: %+v", m)
 	}
@@ -216,9 +222,9 @@ func TestChildEvalResult(t *testing.T) {
 func TestChildRefusesPostsOffApp(t *testing.T) {
 	r := newChildRig(t, appCfg)
 	r.c.urlChanged("https://example.com/")
-	r.c.fromPage(`{"op":"call","id":"x-1","name":"greet"}`)
+	r.post(`{"op":"call","id":"x-1","name":"greet"}`)
 	r.c.urlChanged("app://local/again")
-	r.c.fromPage(`{"op":"call","id":"x-2","name":"greet"}`)
+	r.post(`{"op":"call","id":"x-2","name":"greet"}`)
 	if m := r.next(t); m.ID != "x-2" {
 		t.Fatalf("got %+v: the call from the remote page went through", m)
 	}
@@ -239,7 +245,7 @@ func TestChildHoldsScriptsUntilReady(t *testing.T) {
 	if n := len(r.eng.snapshot().evals); n != 0 {
 		t.Fatalf("%d scripts ran before the page was ready", n)
 	}
-	r.c.fromPage(`{"op":"ready"}`)
+	r.post(`{"op":"ready"}`)
 	r.send(t, wire.Msg{Op: wire.OpEmit, Name: "b", Data: json.RawMessage("2")})
 	got := r.waitEvals(t, 3)
 	want := []string{
@@ -254,8 +260,8 @@ func TestChildHoldsScriptsUntilReady(t *testing.T) {
 
 func TestChildWithoutBridge(t *testing.T) {
 	r := newChildRig(t, wire.Config{URL: "https://example.com/"})
-	r.c.fromPage(`{"op":"ready"}`)
-	r.c.fromPage(`{"op":"call","id":"x","name":"y"}`)
+	r.post(`{"op":"ready"}`)
+	r.post(`{"op":"call","id":"x","name":"y"}`)
 	r.send(t, wire.Msg{Op: wire.OpEval, JS: "document.title = 'x'"})
 	if got := r.waitEvals(t, 1); got[0] != "document.title = 'x'" {
 		t.Fatalf("got %q", got)
@@ -288,5 +294,32 @@ func TestChildNavigateAndClose(t *testing.T) {
 			t.Fatalf("got %+v", s)
 		}
 		time.Sleep(time.Millisecond)
+	}
+}
+
+// A remote page or iframe can call the native post function, but never
+// gets the page script and its token.
+func TestChildDropsPostsWithoutToken(t *testing.T) {
+	r := newChildRig(t, appCfg)
+	r.c.fromPage(`{"op":"call","id":"x-1","name":"greet"}`)
+	r.c.fromPage(`{"op":"call","id":"x-2","name":"greet","key":"guess"}`)
+	r.c.fromPage(`{"op":"call","id":"x-3","name":"greet","key":""}`)
+	r.post(`{"op":"call","id":"x-4","name":"greet"}`)
+	if m := r.next(t); m.ID != "x-4" {
+		t.Fatalf("got %+v: a call without the token went through", m)
+	}
+	if other := newChild(nil, appCfg); other.key == r.c.key || len(r.c.key) < 20 {
+		t.Fatalf("keys %q and %q: each window needs its own long token", r.c.key, other.key)
+	}
+}
+
+// In a window with the bridge, an Eval without a result runs only on an
+// app:// page; in a window without it, as given.
+func TestChildGuardsPlainEval(t *testing.T) {
+	r := newChildRig(t, appCfg)
+	r.post(`{"op":"ready"}`)
+	r.send(t, wire.Msg{Op: wire.OpEval, JS: "document.title"})
+	if got := r.waitEvals(t, 1)[0]; got != script.Guard("document.title") {
+		t.Fatalf("got %s", got)
 	}
 }

@@ -142,6 +142,21 @@ that only they hold. `app://` requests, calls and events all go that way.
 The helper ends when its window closes, when you call `Close`, when the
 go-gui window that opened it closes, and when your app exits or crashes.
 
+Only your own pages reach the bridge. The script that defines `gogui` goes
+only into `app://` pages. Every message it sends carries a bearer token that
+the helper makes for each window, and the helper drops messages without it.
+A remote page the window moves to, or a remote iframe inside an `app://`
+page, can reach the engine's message function but cannot call your
+handlers. The other way round, replies, events and `Eval` scripts run only
+while an `app://` page is shown.
+
+Every script that runs in an `app://` page is trusted, including scripts the
+page loads from other sites with `<script src>`: it can call every handler,
+and it can read the token, which then works for as long as the window is
+open. All `app://` pages are one trust zone, whatever their host, because
+your handler serves them all; the bridge does not shield one `app://` page
+from another. Load only scripts you trust into your pages.
+
 On macOS the helper has its own Dock icon and menu bar, with an Edit menu so
 that copy and paste work in the page. `Cfg.MacAccessory` hides the Dock icon.
 
@@ -171,10 +186,8 @@ Design and rejected approaches: [docs/specs/design.md](docs/specs/design.md).
   embedded web views.
 - While the app answers an `app://` request, the web window does not paint.
   Keep handlers that serve pages fast.
-- On Windows, the helper cannot tell when the page leaves `app://`. A window
-  that starts on an `app://` page and then follows a link to a remote site
-  keeps the bridge there. Do not link from `app://` pages to sites you do not
-  trust. Windows opened on a non-`app://` URL never get the bridge.
+- An `Eval` with a callback, sent while the window shows a page that is not
+  an `app://` page, gets no answer until the window closes.
 
 ## License
 

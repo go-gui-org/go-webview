@@ -251,10 +251,14 @@ func (ww *Window) Emit(name string, payload any) error {
 }
 
 // Eval runs js in the page. If the result is a promise, it is awaited. cb,
-// if not nil, gets the result as JSON, or the error the script threw. It
-// gets [webview.ErrNoBridge] on a page that is not an app:// page (the
-// script still runs) and [webview.ErrClosed] if the window closes first.
-// cb runs on go-gui's main thread.
+// if not nil, gets the result as JSON, or the error the script threw, and
+// [webview.ErrClosed] if the window closes first. cb runs on go-gui's main
+// thread.
+//
+// In a window opened on an app:// page, js runs only while an app:// page
+// is shown, so nothing the script holds reaches a remote page the window
+// has moved to. In a window opened on another URL, js runs on whatever page
+// is shown, and cb gets [webview.ErrNoBridge].
 func (ww *Window) Eval(js string, cb func(result json.RawMessage, err error)) {
 	ww.mu.Lock()
 	if ww.closed {

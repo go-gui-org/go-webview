@@ -100,7 +100,7 @@ func newWebView(c *child) (glaze.WebView, error) {
 			wv.Destroy()
 			return nil, err
 		}
-		wv.Init(script.Bridge(postName))
+		wv.Init(script.Bridge(postName, c.key))
 	}
 	wv.Navigate(c.cfg.URL)
 	return wv, nil
