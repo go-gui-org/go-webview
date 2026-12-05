@@ -61,9 +61,9 @@ type Cfg struct {
 	URL string
 
 	// Handler answers every app:// request, in the app's process. Its
-	// request carries the URL; method, headers and body are not passed yet,
-	// and the response's status and headers are reduced to success or not
-	// found plus Content-Type (a limit of glaze's scheme handler). It runs
+	// request is a GET of the URL, with no headers or body, and the
+	// response's status and headers are reduced to success or not found
+	// plus Content-Type (a limit of glaze's scheme handler). It runs
 	// on its own goroutine, like a net/http handler.
 	Handler http.Handler
 

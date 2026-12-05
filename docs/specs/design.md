@@ -43,9 +43,43 @@ The helper forwards the request over its pipe. No port is opened and no
 socket exists: browsers cannot load from a Unix socket, and a loopback
 server would open a port.
 
-Limit: glaze's scheme handler passes only the URL and answers success or not
-found with a Content-Type. Method, headers, body and status codes need a
-glaze extension (upstream first, fork under go-gui-org as fallback).
+Limit, chosen for now: requests are GET only. glaze's scheme handler passes
+only the URL and answers success or not found with a Content-Type; method,
+headers, body and status codes are lost. Pages are the app's own files and
+state changes go through the bridge (D3), so this covers the intended use.
+
+The cost is media. A `<video>` asks for byte ranges and expects 206
+answers. Measured 2026-12-05 with plain glaze v0.0.88: Windows plays MP4
+and WebM but loads the whole file first; macOS 26.7.1 fails MP4 (error 4)
+and loads WebM without a duration; Debian 13 (WebKitGTK 2.54.3) fails both.
+A glaze change that adds request headers and a response status and headers
+was tried in a local clone. With it, Windows and macOS play and seek. Linux
+still fails: WebKitGTK's GStreamer player refuses media from any scheme but
+`blob`, `data`, `file`, `http` and `https` (`isProtocolAllowed` in WebKit's
+`GStreamerCommon.cpp`), so no scheme change can help there.
+
+The change and an issue draft for glaze are kept, not filed. Video in a
+go-gui app is go-video's job, and the change would not make Linux play. File
+it when a real case needs request headers or status codes (upstream first,
+fork under go-gui-org as fallback).
+
+Ways around it for an app that needs them:
+
+- Video: go-video in the go-gui window; a `blob:` URL for small files; or a
+  local HTTP server that the app starts for the media only, on `127.0.0.1`,
+  a random port and a hard-to-guess token in the path. Tried 2026-12-05
+  with plain glaze, an `app://` page and `http.ServeContent`: MP4 and WebM
+  play and seek on Windows, macOS and Debian, and a wrong token gets 404. A
+  page script's `fetch` from the server needs `Access-Control-Allow-Origin`;
+  a `<video>` does not. On the Debian test machine, a WebM that loaded while
+  an MP4 was already playing on the same page hung the page; each alone
+  played, with and without the GPU's VP9 decoder. Not narrowed down
+  further.
+- OAuth sign-in: the system browser with a redirect to a local HTTP server
+  (RFC 8252). Many providers refuse embedded web views.
+- A page that must POST to an `http.Handler`: if a real case comes up,
+  `bridge.js` could send a non-GET `fetch` to `app://` over the bridge to
+  the same handler, with method, headers and body. Not built.
 
 ### D3: calls between page and Go
 
@@ -101,8 +135,10 @@ changes, which is a known gap.
 
 ## Known gaps
 
-1. glaze scheme extension (D2): method, headers, body; status and headers;
-   answering later so the helper's UI thread does not wait.
+1. glaze runs the scheme handler on the helper's UI thread, so the window
+   does not paint while the app answers an `app://` request. Answering later
+   needs a glaze change. Method, headers and status codes are a choice for
+   now, not a gap (D2).
 2. Windows does not report URL changes (D6).
 3. Links that open a new window (`target=_blank`) are dropped by glaze; they
    should open in the system browser.

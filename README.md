@@ -118,10 +118,26 @@ Design and rejected approaches: [docs/specs/design.md](docs/specs/design.md).
 
 ## Known limits
 
-- `app://` requests carry only the URL, and a response is either a success
-  with its Content-Type or "not found". Method, headers, body and status
-  codes need an extension to glaze (in progress), so forms that POST and
-  video seeking (range requests) do not work over `app://` yet.
+- `app://` requests are GET only. The handler sees the URL and nothing else:
+  no method, headers or body. The page gets the answer as a success with its
+  Content-Type, or as "not found"; redirects and other status codes are
+  lost. This is on purpose for now. Pages are the app's own files, and
+  anything that changes state goes through the bridge (`gogui.call`), not a
+  form POST or a `fetch` with a body.
+- Video does not play reliably from `app://` (audio most likely the same;
+  not tested). MP4 fails on macOS, and on Linux WebKitGTK plays media only
+  from `http`, `https`, `blob`, `data` and `file` URLs. To show a video,
+  play it in the go-gui window with go-video, load a small file into a
+  `blob:` URL in the page, or serve it from a local HTTP server that the app
+  starts for this, with `http.ServeContent` so that seeking works. An
+  `app://` page may load `<video src="http://127.0.0.1:…">` on all three
+  platforms. Listen on `127.0.0.1` on a random port and put a hard-to-guess
+  token in the URL, because any program on the machine can connect. A page
+  script that `fetch`es from that server also needs an
+  `Access-Control-Allow-Origin` header; a `<video>` does not.
+- Sign-in with OAuth belongs in the system browser, with a redirect to a
+  local HTTP server (RFC 8252), not in the web window: many providers refuse
+  embedded web views.
 - While the app answers an `app://` request, the web window does not paint.
   Keep handlers that serve pages fast.
 - On Windows, the helper cannot tell when the page leaves `app://`. A window
