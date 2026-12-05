@@ -6,6 +6,8 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [v0.1.0] - 2026-12-06
+
 ### Added
 
 - **Web windows for go-gui apps (go-gui#1179).** `window.Open` shows a
