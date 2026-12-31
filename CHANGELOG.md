@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- **go-gui v0.102.0 is now required.** This release of go-gui has breaking
+- **go-gui v0.103.0 is now required.** This release of go-gui has breaking
   changes. An app that takes this module also gets that go-gui version, so read
   its changelog before you update. The API of go-webview does not change.
 
